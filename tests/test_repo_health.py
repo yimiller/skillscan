@@ -307,3 +307,37 @@ def test_dependabot_config_covers_ci_and_python():
     for upd in cfg["updates"]:
         assert os.path.isabs(upd["directory"]) or upd["directory"] == "/", upd
         assert upd["schedule"]["interval"] in ("daily", "weekly", "monthly"), upd
+
+
+def test_dependabot_respects_the_python39_support_promise():
+    """Bumps that exceed what Python 3.9 can install must not be proposed.
+
+    Measured against pypi.org metadata: PyYAML 6.0.4, pytest 9.0.0, setuptools 84.2.1 and
+    Pillow 12.0.0 are the first versions whose `requires_python` excludes 3.9. Dependabot
+    opened PRs for all of them on day one and three broke the 3.9 CI leg, so the ceilings are
+    now declared next to the config that has to honour them.
+    """
+    import os
+    yaml = _yaml()
+    with open(os.path.join(ROOT, ".github", "dependabot.yml"), encoding="utf-8") as handle:
+        cfg = yaml.safe_load(handle)
+    pip = next(u for u in cfg["updates"] if u["package-ecosystem"] == "pip")
+    ignored = {i["dependency-name"]: i["versions"] for i in pip.get("ignore", [])}
+    assert set(ignored) >= {"PyYAML", "pytest", "setuptools", "Pillow"}, sorted(ignored)
+    thresholds = {
+        "PyYAML": ">=6.0.4",
+        "pytest": ">=9.0.0",
+        "setuptools": ">=84.2.1",
+        "Pillow": ">=12.0.0",
+    }
+    for name, bound in thresholds.items():
+        assert bound in ignored[name], (name, ignored[name])
+
+
+def test_runtime_dependencies_stay_empty():
+    """The README headline. Enforced, not remembered."""
+    import os
+    text = open(os.path.join(ROOT, "pyproject.toml"), encoding="utf-8").read()
+    runtime = text.split("[project.optional-dependencies]")[0]
+    line = [l for l in runtime.splitlines() if l.strip().startswith("dependencies =")][0]
+    assert line.replace(" ", "") == "dependencies=[]", line
