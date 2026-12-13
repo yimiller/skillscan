@@ -327,7 +327,7 @@ def test_dependabot_respects_the_python39_support_promise():
     thresholds = {
         "PyYAML": ">=6.0.4",
         "pytest": ">=9.0.0",
-        "setuptools": ">=84.2.1",
+        "setuptools": ">=83.0.0",
         "Pillow": ">=12.0.0",
     }
     for name, bound in thresholds.items():

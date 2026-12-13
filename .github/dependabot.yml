@@ -29,14 +29,16 @@ updates:
       # runs a 3.9 leg. Each version below is the first release whose PyPI `requires_python`
       # metadata drops 3.9 (verified against pypi.org JSON, not inferred from changelogs), so a
       # bump past it breaks a documented guarantee:
-      #   PyYAML  6.0.4 -> >=3.10   | pytest  9.0.0  -> >=3.10
-      #   setuptools 84.2.1 -> >=3.10 | Pillow 12.0.0 -> >=3.10
+      #   PyYAML 6.0.4 -> >=3.10  (last OK 6.0.3)   | pytest 9.0.0 -> >=3.10  (last 8.4.2)
+      #   setuptools 83.0.0 -> >=3.10 (last 82.0.0) | Pillow 12.0.0 -> >=3.10 (last 11.3.0)
+      # Note the setuptools ceiling: 82.x is fine, 83.0.0 is not, so build-backend bumps must
+      # stay below 83 - a lower bound of >=84.2 also breaks `pip install -e .` on 3.9 legs.
       # Raise these when 3.9 is deliberately dropped (see docs/releasing.md).
       - dependency-name: "PyYAML"
         versions: [">=6.0.4"]
       - dependency-name: "pytest"
         versions: [">=9.0.0"]
       - dependency-name: "setuptools"
-        versions: [">=84.2.1"]
+        versions: [">=83.0.0"]
       - dependency-name: "Pillow"
         versions: [">=12.0.0"]
