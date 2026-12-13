@@ -25,12 +25,12 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.5", "PyYAML>=6.0.3"]
+dev = ["pytest>=7", "ruff>=0.5", "PyYAML>=6"]
 # README images (docs/media/*.png) are rendered from the measured data by
 # scripts/make_assets.py. Kept out of `dev` so the test suite runs anywhere; the image
 # test skips when Pillow is absent. Neither belongs to the scanner, which stays
 # dependency-free.
-media = ["Pillow>=11.3.0"]
+media = ["Pillow>=10"]
 
 [project.urls]
 Homepage = "https://github.com/yimiller/skillscan"
