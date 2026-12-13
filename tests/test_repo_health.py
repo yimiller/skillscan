@@ -291,3 +291,19 @@ def test_printing_scripts_configure_utf8_streams():
         if "force_utf8_streams" not in text:
             offenders.append(os.path.basename(path))
     assert offenders == [], "scripts that print without UTF-8 stream setup: " + ", ".join(offenders)
+
+
+def test_dependabot_config_covers_ci_and_python():
+    """Configured maintenance signals matter for a tool people will run in CI."""
+    import os
+    yaml = _yaml()
+    path = os.path.join(ROOT, ".github", "dependabot.yml")
+    assert os.path.isfile(path), "dependabot config is missing"
+    with open(path, encoding="utf-8") as handle:
+        cfg = yaml.safe_load(handle)
+    assert cfg["version"] == 2
+    ecosystems = {u["package-ecosystem"] for u in cfg["updates"]}
+    assert {"github-actions", "pip"} <= ecosystems, ecosystems
+    for upd in cfg["updates"]:
+        assert os.path.isabs(upd["directory"]) or upd["directory"] == "/", upd
+        assert upd["schedule"]["interval"] in ("daily", "weekly", "monthly"), upd

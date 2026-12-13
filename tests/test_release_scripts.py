@@ -172,7 +172,7 @@ def test_verify_readme_passes_here_and_reports_measured_numbers():
     facts = dict(re.findall(r"(\w+)=([\d.]+)", proc.stdout.splitlines()[0]))
     assert int(facts["rules"]) >= 50 and int(facts["categories"]) == 12
     assert float(facts["recall"]) == 100.0 and float(facts["noise"]) == 0.0
-    assert int(facts["tests"]) >= 156
+    assert int(facts["tests"]) >= 158
     assert "check out" in proc.stdout
 
 
@@ -437,7 +437,7 @@ def test_sync_claims_is_idempotent_and_does_not_destroy_files(tmp_path):
     The script must (a) never shrink a file, and (b) be a no-op on the second run, or the
     doc numbers drift silently between releases.
     """
-    pkg = make_project(tmp_path, readme="# t\n\nTest suite: 168 tests\n\n5 of 5 rules with "
+    pkg = make_project(tmp_path, readme="# t\n\nTest suite: 170 tests\n\n5 of 5 rules with "
                                         "corpus evidence\n")
     first = run("sync_claims.py", "--root", str(pkg)) if False else None
     # run against a scratch copy of this repo's claims by pointing at the real repo, but in

@@ -7,7 +7,7 @@
 [![检出率](https://img.shields.io/badge/detection-100%25%20on%208%20samples-brightgreen)](#你能自己复现的那些数字)
 [![误报率](https://img.shields.io/badge/false%20positives-0%25%20on%209%20clean%20samples-brightgreen)](#你能自己复现的那些数字)
 [![规则 59](https://img.shields.io/badge/rules-59-orange)](docs/rules.md)
-[![测试 108](https://img.shields.io/badge/tests-168%20passing-brightgreen)](tests)
+[![测试 108](https://img.shields.io/badge/tests-170%20passing-brightgreen)](tests)
 [![依赖 0](https://img.shields.io/badge/dependencies-0-brightgreen)](#install)
 [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 

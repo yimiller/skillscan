@@ -1,0 +1,26 @@
+version: 2
+updates:
+  # The scanner ships zero runtime dependencies, so what actually drifts here is CI.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns:
+          - "*"
+  # Dev/tooling extras only (pytest, Pillow, PyYAML). Nothing in src/ depends on any of
+  # these, which is what the zero-dependency claim in the README is about; a test in
+  # tests/test_repo_health.py asserts the same thing.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build

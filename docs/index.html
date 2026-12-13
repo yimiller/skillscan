@@ -58,7 +58,8 @@ ul{padding-left:20px}li{margin:7px 0}
   <div class="cta">
     <a class="btn primary" href="https://github.com/yimiller/skillscan">★ Star on GitHub</a>
     <a class="btn" href="sample-report.html">Open a real report →</a>
-    <a class="btn" href="rules.md">Rule catalog</a>
+    <a class="btn" href="rules.html">Rule catalog</a>
+    <a class="btn" href="real-run.html">Real-corpus report</a>
   </div>
   <img class="shot" src="media/hero.png" alt="skillscan terminal output flagging hidden instructions, a curl-to-shell installer and an SSH key upload in one skill bundle">
 </div>
@@ -87,9 +88,12 @@ only one of them gets scanned. gitleaks finds literal keys; SCA finds vulnerable
 </table>
 
 <h2>Try it</h2>
-<pre>pip install skillscan-0.1.0-py3-none-any.whl   # or: pipx install skillscan
-skillscan scan ./skills --fail-on high          # exit 2 = findings at or above high
-skillscan demo                                  # 260 synthetic bundles + HTML report, offline</pre>
+<pre># works right now, no clone, no account:
+python3 -m pip install https://github.com/yimiller/skillscan/releases/download/v0.1.0/skillscan-0.1.0-py3-none-any.whl
+
+skillscan scan ./skills --fail-on high   # exit 2 = findings at or above high
+skillscan rules                          # the 59-rule catalog, with why + fix
+skillscan demo                           # 260 synthetic bundles + HTML report, offline</pre>
 
 <h3>Outputs</h3>
 <p><code>--format terminal,json,markdown,html,sarif</code> — SARIF renders as annotations on the PR
