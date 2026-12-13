@@ -34,8 +34,8 @@ jobs:
             python: '3.9'
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version || matrix.python }}
       - run: python -m pip install --upgrade pip
@@ -60,8 +60,8 @@ jobs:
       # though the SARIF document itself validates fine
       security-events: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
       - run: pip install -e .
       - name: run the composite action against the corpus
@@ -71,6 +71,6 @@ jobs:
           fail-on: never
           extra-args: --no-recursive
           install-spec: ''          # already installed by the step above
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: skillscan-report.sarif

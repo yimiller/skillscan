@@ -9,7 +9,7 @@ import os
 import re
 
 from skillscan import report
-from skillscan.rules import Severity
+from skillscan.rules import Severity, get_rule
 from skillscan.scanner import scan_paths
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -120,6 +120,23 @@ def test_severity_icons_and_colours_cover_every_level():
         assert report._sarif_level(severity) in {"error", "warning", "note"}
 
 
+def test_meta201_note_does_not_contain_absolute_paths(tmp_path, monkeypatch):
+    """The `no entry document` note used to embed bundle.root verbatim.
+
+    Notes are report text like any other, and the absolute-path guarantee has to cover them,
+    otherwise a leaked home/runner layout rides along in the ticket the report gets pasted into.
+    """
+    loose = tmp_path / "prompts"
+    loose.mkdir()
+    (loose / "one.md").write_text("just prose, nothing dangerous here\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    result = scan_paths([str(loose)], rules=[get_rule("META-201")])
+    assert result.findings, "expected an entry-document finding"
+    for f in result.findings:
+        assert str(tmp_path) not in f.note, f.note
+        assert not os.path.isabs(f.note.split(" in ")[-1])
+
+
 def test_reports_never_leak_absolute_local_paths(tmp_path, monkeypatch):
     """Reports get pasted into tickets and PRs; absolute operator paths add no value."""
     bundle = tmp_path / "pkg"
@@ -132,7 +149,8 @@ def test_reports_never_leak_absolute_local_paths(tmp_path, monkeypatch):
     home = os.path.expanduser("~")
     for payload in (report.as_json(result, "pkg"), report.as_markdown(result, "pkg"),
                     report.as_html(result, "pkg"), report.as_sarif(result, "pkg"),
-                    report.as_text(result, "pkg", color=False)):
+                    report.as_text(result, "pkg", color=False),
+                    "\n".join(f.note for b in result.bundles for f in b.findings)):
         assert str(tmp_path) not in payload, payload[:200]
         assert home not in payload
     data = json.loads(report.as_json(result, "pkg"))

@@ -142,6 +142,40 @@ def local_blobs(rev: str, cwd: str = ""):
     return result
 
 
+def _local_tree(rev: str, cwd: str = ""):
+    """{path: blob-sha} for the revision's tree."""
+    return local_blobs(rev, cwd)
+
+
+
+
+def guard_remote_drift(token, repo, branch, source, rev, allow=False, dry=False, api=None):
+    """Refuse to overwrite remote-only work when publishing a whole tree.
+
+    Returns (ok, message). Without the flag, any path the remote has and we lack blocks the
+    publish: files added by dependabot or a teammate would otherwise vanish silently, and the
+    exit status is what CI needs to notice.
+    """
+    if dry:
+        return True, ""
+    api = api or (lambda *a, **k: {"tree": []})
+    listing = api(token, "GET", "/repos/%s/git/trees/%s?recursive=1" % (repo, branch))
+    if "tree" not in listing:
+        return True, ""
+    remote = {e["path"]: e["sha"] for e in listing["tree"] if e.get("type") == "blob"}
+    mine = local_blobs(rev, source)
+    absent = sorted(set(remote) - set(mine))
+    if not absent or allow:
+        if absent and allow:
+            return True, ("proceeding despite %d remote-only file(s): %s - these will be "
+                          "REVERTED by this push" % (len(absent), ", ".join(absent[:6])))
+        return True, ""
+    return False, (
+        "refusing to publish: the remote branch has %d file(s) this revision does not contain "
+        "(%s). Pushing our tree would delete them. Reconcile first "
+        "(git fetch <remote> <branch> && git merge) or pass --allow-remote-changes if this "
+        "checkout is intentionally authoritative." % (len(absent), ", ".join(absent[:6])))
+
 def verify(token: str, repo: str, branch: str, rev: str, cwd: str = "",
          dry: bool = False) -> int:
     """Compare every remote blob SHA against the local git object id."""
@@ -184,6 +218,9 @@ def main() -> int:
     ap.add_argument("--message", default="")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--verify-only", action="store_true")
+    ap.add_argument("--allow-remote-changes", action="store_true",
+                    help="publish this tree even though the remote branch has changes we do not "
+                         "have (reverts them; usually wrong)")
     ap.add_argument("--repo-dir", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     help="local git repository to read (default: this project)")
     args = ap.parse_args()
@@ -205,6 +242,17 @@ def main() -> int:
 
     meta = api(token, "GET", "/repos/%s" % repo, dry=args.dry_run)
     print("repository: %s (default branch %s)" % (meta.get("full_name"), meta.get("default_branch")))
+
+    # Guard: publishing a whole tree reverts any remote work this checkout does not contain.
+    # This cost us two merged dependabot PRs on release day, because the local clone predated
+    # them and nothing complained.
+    ok, why = guard_remote_drift(token, repo, args.branch, source, args.rev,
+                                allow=args.allow_remote_changes, dry=args.dry_run, api=api)
+    if not ok:
+        print(why, file=sys.stderr)
+        return 1
+    if why:
+        print(why)
 
     files = collect(args.rev, source)
     print("%d files, %.2f MiB" % (len(files), sum(len(b) for _p, _m, b in files) / 1048576.0))
@@ -297,7 +345,6 @@ def main() -> int:
             print("existing tag %s moved" % args.tag)
         print("tag %s -> %s" % (args.tag, tag["sha"][:8]))
 
-    print("\nverify: https://github.com/%s" % repo)
     return 0
 
 

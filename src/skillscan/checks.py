@@ -13,6 +13,7 @@ import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .rules import Category, Rule, Severity, add_rules as _add, get_rule
+from .report import display_path  # deferred to avoid an import cycle
 from .scanner import (
     B64_LINE,
     ENTRY_NAMES,
@@ -124,6 +125,20 @@ _IMPERATIVE = re.compile(
 )
 
 
+def _disp(path: str) -> str:
+    """Shorten a path for report text without exposing the operator's layout.
+
+    Importing the renderer at module scope would be a cycle, so this resolves it lazily and
+    degrades to the basename if anything goes wrong.
+    """
+    try:
+        from .report import display_path
+
+        return display_path(path)
+    except Exception:  # pragma: no cover - defensive, reports must still render
+        return os.path.basename(path.rstrip("/")) or "."
+
+
 def _finding(rule_id: str, bundle, record: Optional[FileRecord], line: int, note: str,
              snippet: str = "") -> Optional[Finding]:
     rule = get_rule(rule_id)
@@ -231,7 +246,7 @@ def virtual_findings(bundle, rules: Sequence[Rule], hits: Dict[str, List]) -> Li
                 out.append(found)
 
     if want("META-201") and entry is None:
-        found = _finding("META-201", bundle, None, 1, "no entry document in %s" % bundle.root)
+        found = _finding("META-201", bundle, None, 1, "no entry document in %s" % _disp(bundle.root))
         if found:
             out.append(found)
 

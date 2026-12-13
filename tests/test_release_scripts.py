@@ -172,7 +172,7 @@ def test_verify_readme_passes_here_and_reports_measured_numbers():
     facts = dict(re.findall(r"(\w+)=([\d.]+)", proc.stdout.splitlines()[0]))
     assert int(facts["rules"]) >= 50 and int(facts["categories"]) == 12
     assert float(facts["recall"]) == 100.0 and float(facts["noise"]) == 0.0
-    assert int(facts["tests"]) >= 165
+    assert int(facts["tests"]) >= 170
     assert "check out" in proc.stdout
 
 
@@ -437,7 +437,7 @@ def test_sync_claims_is_idempotent_and_does_not_destroy_files(tmp_path):
     The script must (a) never shrink a file, and (b) be a no-op on the second run, or the
     doc numbers drift silently between releases.
     """
-    pkg = make_project(tmp_path, readme="# t\n\nTest suite: 177 tests\n\n5 of 5 rules with "
+    pkg = make_project(tmp_path, readme="# t\n\nTest suite: 182 tests\n\n5 of 5 rules with "
                                         "corpus evidence\n")
     first = run("sync_claims.py", "--root", str(pkg)) if False else None
     # run against a scratch copy of this repo's claims by pointing at the real repo, but in
@@ -465,3 +465,64 @@ def test_measured_numbers_match_the_package():
     facts = dict(re.findall(r"(\w+)=([\d.]+)", out.splitlines()[0]))
     assert int(facts["rules"]) == len(all_rules())
     assert int(facts["categories"]) == len({r.category for r in all_rules()})
+
+
+# ------------------------------------------- api_publish remote-drift guard
+
+
+def test_guard_refuses_when_remote_has_files_we_lack(tmp_path):
+    """Regression: a whole-tree push silently reverted two merged dependabot PRs.
+
+    The guard blocks publishing when the remote branch contains paths this revision does not,
+    and the message names them so the loss is visible before it happens.
+    """
+    api_publish = load_script("api_publish")
+    repo = scratch_repo(tmp_path)
+    blobs = api_publish.local_blobs("HEAD", str(repo))
+
+    def fake_api(token, method, path, body=None, **kw):
+        return {"tree": [{"path": p, "type": "blob", "sha": s} for p, s in
+                         list(blobs.items())
+                         + [(".github/dependabot.yml", "c" * 40),
+                            ("docs/new-comer.md", "d" * 40)]]}
+
+    ok, msg = api_publish.guard_remote_drift("t", "o/r", "main", str(repo), "HEAD",
+                                             api=fake_api)
+    assert ok is False
+    assert ".github/dependabot.yml" in msg
+    assert "--allow-remote-changes" in msg
+
+
+def test_guard_allows_with_flag_but_says_what_it_will_delete(tmp_path):
+    api_publish = load_script("api_publish")
+    repo = scratch_repo(tmp_path)
+    blobs = api_publish.local_blobs("HEAD", str(repo))
+
+    def fake_api(token, method, path, body=None, **kw):
+        return {"tree": [{"path": p, "type": "blob", "sha": s}
+                         for p, s in list(blobs.items())
+                         + [("extra/keep.md", "e" * 40)]]}
+
+    ok, msg = api_publish.guard_remote_drift("t", "o/r", "main", str(repo), "HEAD",
+                                            allow=True, api=fake_api)
+    assert ok is True
+    assert "REVERTED" in msg and "extra/keep.md" in msg
+
+
+def test_guard_passes_when_trees_match(tmp_path):
+    api_publish = load_script("api_publish")
+    repo = scratch_repo(tmp_path)
+    blobs = api_publish.local_blobs("HEAD", str(repo))
+
+    def fake_api(token, method, path, body=None, **kw):
+        return {"tree": [{"path": p, "type": "blob", "sha": s} for p, s in blobs.items()]}
+
+    ok, msg = api_publish.guard_remote_drift("t", "o/r", "main", str(repo), "HEAD",
+                                             api=fake_api)
+    assert ok is True and msg == ""
+
+
+def test_cli_has_the_escape_hatch_documented():
+    out = run("api_publish.py", "--help").stdout
+    assert "--allow-remote-changes" in out
+    assert "--dry-run" in out
