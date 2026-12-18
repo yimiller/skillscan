@@ -5,6 +5,17 @@ Keep-a-Changelog; the project adheres to semantic versioning.
 
 ## Unreleased
 
+### Added
+- Guardrail-bypass rule group (`GRD-001`–`GRD-003`, new `guardrail-bypass`
+  category): instructions for removing agent approval/permission prompts
+  (skip-permissions flags, approval policy `never`, `bypassPermissions`),
+  for sandbox removal or full-access grants, and for consent auto-acceptance
+  or elevated execution of every command. Patterns require an instruction
+  shape (imperative, host command line, or config assignment) so legitimate
+  configuration documentation that merely mentions the same flags and values stays silent;
+  those shapes are pinned in `tests/test_precision.py`, and a new malicious
+  corpus sample exercises all three rules.
+
 ### Fixed
 - **Binary detection was skipping the files that matter most.** `_looks_binary` decided by
   counting high bytes, so CJK-heavy Markdown and bundles packed with zero-width characters
@@ -104,5 +115,5 @@ Keep-a-Changelog; the project adheres to semantic versioning.
 - `skillscan demo`: generates a 260-bundle synthetic corpus and reports.
 - Composite GitHub Action (`skillscan-action/`) with SARIF output, plus
   `.pre-commit-hooks.yaml`.
-- Test suite: 184 tests, including `tests/test_precision.py`, which pins 33
-  real-world phrases that must not fire and 4 documented accepted false positives.
+- Test suite: 198 tests, including `tests/test_precision.py`, which pins 47
+  phrases that must not fire and 4 documented accepted false positives.

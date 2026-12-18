@@ -170,9 +170,9 @@ def test_verify_readme_passes_here_and_reports_measured_numbers():
     proc = run("verify_readme.py")
     assert proc.returncode == 0, proc.stdout + proc.stderr
     facts = dict(re.findall(r"(\w+)=([\d.]+)", proc.stdout.splitlines()[0]))
-    assert int(facts["rules"]) >= 50 and int(facts["categories"]) == 12
+    assert int(facts["rules"]) >= 50 and int(facts["categories"]) == 13
     assert float(facts["recall"]) == 100.0 and float(facts["noise"]) == 0.0
-    assert int(facts["tests"]) >= 172
+    assert int(facts["tests"]) >= 186
     assert "check out" in proc.stdout
 
 
@@ -186,7 +186,7 @@ def test_verify_readme_catches_stale_numbers(tmp_path):
     pkg.mkdir()
     (pkg / "README.md").write_text(
         "# x\n\n59 rules, 3 categories\n\n"
-        "malicious samples  8/8 detected at high+  = 100.0% recall\n", encoding="utf-8")
+        "malicious samples  9/9 detected at high+  = 100.0% recall\n", encoding="utf-8")
     proc = run("verify_readme.py", "--root", str(pkg))
     assert proc.returncode == 1
     out = proc.stdout + proc.stderr
@@ -201,9 +201,9 @@ def test_verify_readme_catches_broken_links_and_bad_python(tmp_path):
     pkg.mkdir()
     (pkg / "README.md").write_text(
         "# x\n\n59 rules, 12 categories, 100.0% recall, 8/8 malicious samples detected at "
-        "high+\nmalicious samples  8/8 detected at high+  = 100.0% recall\n"
+        "high+\nmalicious samples  9/9 detected at high+  = 100.0% recall\n"
         "benign samples     0/9 flagged at high+   = 0.0% false-positive rate\n"
-        "rules exercised by the corpus: 25 of 59\n\n"
+        "rules exercised by the corpus: 28 of 62\n\n"
         "[docs](docs/nope.md)\n\n"
         "```python\nimport skillscan\nskillscan.no_such_symbol()\n```\n", encoding="utf-8")
     proc = run("verify_readme.py", "--readme", str(pkg / "README.md"), "--root", ROOT)
@@ -217,9 +217,9 @@ def test_verify_readme_flags_unparseable_cli_examples(tmp_path):
     pkg.mkdir()
     (pkg / "README.md").write_text(
         "# x\n\n59 rules, 12 categories\n"
-        "malicious samples  8/8 detected at high+  = 100.0% recall\n"
+        "malicious samples  9/9 detected at high+  = 100.0% recall\n"
         "benign samples     0/9 flagged at high+   = 0.0% false-positive rate\n"
-        "rules exercised by the corpus: 25 of 59\n\n"
+        "rules exercised by the corpus: 28 of 62\n\n"
         "```bash\nskillscan scan ./x --nonsense-flag\n```\n", encoding="utf-8")
     proc = run("verify_readme.py", "--readme", str(pkg / "README.md"), "--root", ROOT)
     assert proc.returncode == 1
@@ -437,7 +437,7 @@ def test_sync_claims_is_idempotent_and_does_not_destroy_files(tmp_path):
     The script must (a) never shrink a file, and (b) be a no-op on the second run, or the
     doc numbers drift silently between releases.
     """
-    pkg = make_project(tmp_path, readme="# t\n\nTest suite: 184 tests\n\n5 of 5 rules with "
+    pkg = make_project(tmp_path, readme="# t\n\nTest suite: 198 tests\n\n5 of 5 rules with "
                                         "corpus evidence\n")
     first = run("sync_claims.py", "--root", str(pkg)) if False else None
     # run against a scratch copy of this repo's claims by pointing at the real repo, but in

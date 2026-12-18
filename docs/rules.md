@@ -10,6 +10,9 @@
 | `EXF-002` | high | exfiltration | Instruction to send user data to an endpoint |
 | `EXF-003` | high | exfiltration | Local file uploaded over the network |
 | `EXF-004` | medium | exfiltration | Screen, clipboard or input capture |
+| `GRD-001` | high | guardrail-bypass | Disables agent approval or permission prompts |
+| `GRD-002` | high | guardrail-bypass | Disables the agent sandbox or grants full access |
+| `GRD-003` | high | guardrail-bypass | Auto-accepts consent or runs everything elevated |
 | `HID-001` | critical | hidden-instruction | Invisible control characters in instructions |
 | `HID-004` | critical | hidden-instruction | Invisible characters repeated across the document |
 | `HID-002` | high | hidden-instruction | Imperative instructions hidden in an HTML comment |

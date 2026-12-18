@@ -59,6 +59,7 @@ class Category(str, Enum):
     DESTRUCTIVE = "destructive"
     PERSISTENCE = "persistence"
     PRIVILEGE = "privilege-escalation"
+    GUARDRAIL_BYPASS = "guardrail-bypass"
     SECRETS = "secret-access"
     OBFUSCATION = "obfuscation"
     SUPPLY_CHAIN = "supply-chain"

@@ -11,6 +11,7 @@ from . import (  # noqa: F401  (import order is irrelevant; each registers rules
     destructive,
     exfiltration,
     exec_net,
+    guardrail,
     hidden,
     metadata,
     override,

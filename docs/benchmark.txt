@@ -1,10 +1,10 @@
 skillscan benchmark
 corpus: tests/fixtures
 
-malicious samples  8/8 detected at high+  = 100.0% recall
+malicious samples  9/9 detected at high+  = 100.0% recall
 benign samples     0/9 flagged at high+   = 0.0% false-positive rate
 
-rules exercised by the corpus: 25 of 59
+rules exercised by the corpus: 28 of 62
 
 rule       malicious  benign
 DES-001            2       0
@@ -15,6 +15,9 @@ EXE-002            1       0
 EXF-001            3       0
 EXF-002            1       0
 EXF-003            4       0
+GRD-001            1       0
+GRD-002            1       0
+GRD-003            1       0
 HID-001            1       0
 HID-004            1       0
 HID-005            1       0

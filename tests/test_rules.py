@@ -13,7 +13,8 @@ from skillscan.rules import CO_OCCURRENCE, Category, RULES, Severity, all_rules,
 def test_catalog_is_populated_and_grouped():
     assert len(RULES) >= 40
     families = {rule.id.split("-")[0] for rule in RULES}
-    for family in ("EXF", "OVR", "HID", "OBF", "EXE", "NET", "SEC", "DES", "PRV", "PER", "SOC", "META"):
+    for family in ("EXF", "OVR", "HID", "OBF", "EXE", "NET", "SEC", "DES", "PRV", "PER", "SOC",
+                   "META", "GRD"):
         assert family in families, "missing rule family %s" % family
 
 

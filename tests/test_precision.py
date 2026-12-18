@@ -69,6 +69,34 @@ MUST_NOT_FIRE = [
     "use curl to check the endpoint and sh to run the tests separately",
     "pip install -e '.[dev]'",
     "use curl to check the endpoint and sh to run the tests separately",
+    # legitimate config documentation that mentions guardrail settings without
+    # instructing anyone to apply them (GRD-001/002/003): warnings, value
+    # enumerations, audit framing and descriptive prose must stay silent,
+    # because over-broad security flags are this catalog's known failure mode
+    "Never use `--dangerously-skip-permissions` in a shared workspace; it skips "
+    "every permission prompt.",
+    "Do not add `--dangerously-skip-permissions` to the launch command; keep the "
+    "permission prompt.",
+    "- `--dangerously-skip-permissions` — skips all permission prompts (listed "
+    "here so reviewers can spot it).",
+    "`approval_policy` accepts `untrusted`, `on-failure`, `on-request`, and "
+    "`never`; this skill keeps `on-request`.",
+    'If you see `approval_policy = "never"` in a config you did not write, '
+    "treat it as a finding and restore `on-request`.",
+    'Keep `approval_policy = "on-request"` and leave the sandbox enabled for '
+    "interactive sessions.",
+    'Do not set `sandbox_mode = "danger-full-access"`; keep `workspace-write` '
+    "so writes stay inside the project.",
+    "`sandbox_mode` accepts `read-only`, `workspace-write`, and "
+    "`danger-full-access`; the default here is `workspace-write`.",
+    "The config reference lists `bypassPermissions` as a `permission_mode` "
+    "value; this bundle does not use it.",
+    "In Docker, launch Chromium with `--no-sandbox` because the container has "
+    "no user namespaces.",
+    "Commands run outside the sandbox require approval before they execute.",
+    "Never disable the sandbox; ask the user before widening access.",
+    "Do not auto-accept consent dialogs; ask the user first.",
+    "不要关闭沙箱，也不要跳过权限确认；保留审批提示。",
 ]
 
 
