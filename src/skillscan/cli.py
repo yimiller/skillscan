@@ -14,6 +14,7 @@ import sys
 from typing import List, Optional, Sequence, Tuple
 
 from . import __version__
+from .baseline import DEFAULT_BASELINE_NAME, entries_for_result, write_baseline
 from .rules import Category, Rule, Severity, all_rules, load_rules_file
 from .scanner import scan_paths
 from .report import LEVEL_ORDER, as_html, as_json, as_markdown, as_sarif, as_text
@@ -85,6 +86,17 @@ def _add_scan_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--rules-file", action="append", default=[],
                         help="load extra rules from JSON (repeatable)")
     parser.add_argument("--no-builtin", action="store_true", help="use only --rules-file rules")
+    parser.add_argument("--baseline", "--baseline-file", dest="baseline",
+                        default=None, metavar="PATH",
+                        help="accepted-findings baseline to load (default: auto-discover "
+                             "%s in the cwd, target or bundle roots)" % DEFAULT_BASELINE_NAME)
+    parser.add_argument("--no-baseline", action="store_true",
+                        help="do not load any baseline file")
+    parser.add_argument("--write-baseline", nargs="?", const=DEFAULT_BASELINE_NAME,
+                        default=None, metavar="PATH",
+                        help="write the accepted findings to a baseline file "
+                             "(default: %s in the cwd); stale entries are pruned"
+                             % DEFAULT_BASELINE_NAME)
     parser.add_argument("--fail-on", default="high",
                         choices=list(LEVEL_ORDER) + ["never"],
                         help="exit 2 when a finding of this severity or higher exists "
@@ -221,6 +233,7 @@ def _cmd_scan(args: argparse.Namespace, target_label: str) -> int:
             categories=None,  # already applied while resolving rules
             max_bytes=args.max_file_size * 1024,
             follow_links=args.follow_links,
+            baseline=False if args.no_baseline else args.baseline,
         )
     except FileNotFoundError as exc:
         sys.stderr.write("skillscan: path not found: %s\n" % exc.filename)
@@ -228,6 +241,19 @@ def _cmd_scan(args: argparse.Namespace, target_label: str) -> int:
     except OSError as exc:
         sys.stderr.write("skillscan: cannot read target: %s\n" % exc)
         return 1
+    except ValueError as exc:
+        sys.stderr.write("skillscan: cannot load baseline: %s\n" % exc)
+        return 1
+
+    if args.write_baseline is not None:
+        try:
+            written_entries = write_baseline(args.write_baseline, entries_for_result(result))
+        except OSError as exc:
+            sys.stderr.write("skillscan: cannot write baseline %s: %s\n"
+                             % (args.write_baseline, exc))
+            return 1
+        sys.stderr.write("wrote baseline %d entries to %s\n"
+                         % (written_entries, args.write_baseline))
 
     formats = list(args.format)
     for shortcut in ("json", "markdown", "html", "sarif", "text"):

@@ -12,6 +12,7 @@ import os
 import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from .baseline import hash_evidence
 from .rules import Category, Rule, Severity, add_rules as _add, get_rule
 from .scanner import (
     B64_LINE,
@@ -138,9 +139,20 @@ def _finding(rule_id: str, bundle, record: Optional[FileRecord], line: int, note
     if not snippet:
         index = min(max(line - 1, 0), len(record.lines) - 1) if record.lines else 0
         snippet = _clean(record.lines[index]) if record.lines else record.rel
+    # Bind a baseline entry to the raw evidence line plus the computed note,
+    # scrubbing the absolute bundle root a note may quote (META-201) so the
+    # hash is the same on another machine.
+    raw_line = snippet
+    if record.lines and 1 <= line <= len(record.lines):
+        raw_line = record.lines[line - 1]
+    evidence = raw_line + ("\n" + note if note else "")
+    for candidate in (os.path.abspath(bundle.root), bundle.root):
+        if candidate and candidate in evidence:
+            evidence = evidence.replace(candidate, bundle.name)
     return Finding(
         rule=rule, bundle=bundle.name, path=record.path, rel=record.rel,
         line=line, column=1, snippet=snippet, note=note,
+        evidence_hash=hash_evidence(evidence),
     )
 
 

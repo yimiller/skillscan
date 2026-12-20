@@ -20,6 +20,15 @@ import time
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+from .baseline import (
+    BaselineEntry,
+    baseline_path_for,
+    discover_baseline_files,
+    hash_evidence,
+    load_baseline_files,
+    normalize_path,
+    resolve_baseline_entries,
+)
 from .rules import (
     CO_OCCURRENCE,
     TEXT_SUFFIXES,
@@ -103,6 +112,18 @@ class Finding:
     column: int
     snippet: str
     note: str = ""
+    # Hash of the matched evidence (raw line plus note when the scanner
+    # supplies it). The fallback hashes the reviewer-visible snippet+note,
+    # scrubbing absolute paths so a baseline stays portable between machines.
+    evidence_hash: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.evidence_hash:
+            evidence = self.snippet + ("\n" + self.note if self.note else "")
+            for candidate in (self.path, os.path.dirname(self.path or "")):
+                if candidate and candidate in evidence:
+                    evidence = evidence.replace(candidate, self.rel or self.bundle or ".")
+            self.evidence_hash = hash_evidence(evidence)
 
     @property
     def location(self) -> str:
@@ -130,6 +151,7 @@ class Finding:
             "column": self.column,
             "snippet": self.snippet,
             "note": self.note,
+            "evidence_hash": self.evidence_hash,
         }
 
 
@@ -187,6 +209,13 @@ class ScanResult:
     skipped_files: int = 0
     unscanned_links: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    # Baseline bookkeeping: how many entries matched a finding, how many
+    # matched nothing (stale, including rejected blanket/malformed entries),
+    # which files they came from, and the findings they suppressed.
+    baseline_entries_matched: int = 0
+    baseline_entries_stale: int = 0
+    baseline_files: List[str] = field(default_factory=list)
+    suppressed_by_baseline: List[Finding] = field(default_factory=list)
 
     @property
     def findings(self) -> List[Finding]:
@@ -696,6 +725,7 @@ class _RuleHit:
     column: int
     snippet: str
     note: str = ""
+    evidence: str = ""
 
 
 def _probe_hits(record: FileRecord, probes: Sequence[re.Pattern]) -> bool:
@@ -719,7 +749,8 @@ def _match_rule(rule: Rule, record: FileRecord, probes: Dict[str, List[re.Patter
             hits.append(_RuleHit(record, start + 1, 1, _clean(blob[:120]),
                                  "spans %d lines - %s" % (
                                      sum(1 for l in record.lines[start:] if _b64_chunk(l)),
-                                     _decode_preview(blob))))
+                                     _decode_preview(blob)),
+                                 evidence=blob))
         return hits
     if rule.matcher == "invisible":
         positions = [(pos, ch) for pos, ch in enumerate(record.text) if INVISIBLE.match(ch)]
@@ -822,6 +853,15 @@ def scan_bundle(
             if key in seen:
                 continue
             seen.add(key)
+            # The baseline hash binds to the raw matched line (or the full
+            # blob for wrapped encodings), not the truncated display snippet,
+            # so editing the evidence line always brings the finding back.
+            if hit.evidence:
+                evidence_text = hit.evidence + ("\n" + hit.note if hit.note else "")
+            else:
+                raw_line = (hit.record.lines[hit.line - 1]
+                            if 1 <= hit.line <= len(hit.record.lines) else hit.snippet)
+                evidence_text = raw_line + ("\n" + hit.note if hit.note else "")
             bundle.findings.append(
                 Finding(
                     rule=rule,
@@ -832,6 +872,7 @@ def scan_bundle(
                     column=hit.column,
                     snippet=hit.snippet,
                     note=hit.note,
+                    evidence_hash=hash_evidence(evidence_text),
                 )
             )
 
@@ -845,6 +886,60 @@ def scan_bundle(
     return bundle
 
 
+def _baseline_path_aliases(finding: Finding, canonical: str) -> Set[str]:
+    """Paths an entry may use for this finding without becoming a glob.
+
+    The canonical written form is relative to the scan root, but a
+    hand-written entry using the bundle-relative report path (``SKILL.md``)
+    or ``<bundle>/SKILL.md`` names the same file, so those spellings match
+    too. All of them still require the exact rule id and evidence hash.
+    """
+    aliases = {canonical, normalize_path(finding.rel)}
+    if finding.bundle:
+        aliases.add(normalize_path("%s/%s" % (finding.bundle, finding.rel)))
+    if finding.path:
+        aliases.add(normalize_path(finding.path))
+    return {alias for alias in aliases if alias}
+
+
+def _baseline_matches(entry: BaselineEntry, finding: Finding, canonical: str) -> bool:
+    return (
+        entry.rule_id.upper() == finding.rule_id.upper()
+        and bool(finding.evidence_hash)
+        and entry.evidence_hash.lower() == finding.evidence_hash.lower()
+        and entry.path in _baseline_path_aliases(finding, canonical)
+    )
+
+
+def _apply_baseline(bundles: Sequence[Bundle], entries: Sequence[BaselineEntry],
+                    roots: Sequence[str]) -> Tuple[int, List[Finding]]:
+    """Drop findings accepted by the baseline; return (entries matched, suppressed)."""
+    canonical_by_id = {
+        id(finding): baseline_path_for(finding, roots)
+        for bundle in bundles for finding in bundle.findings
+    }
+    matched_entries: Set[int] = set()
+    for index, entry in enumerate(entries):
+        for bundle in bundles:
+            if any(_baseline_matches(entry, finding, canonical_by_id[id(finding)])
+                   for finding in bundle.findings):
+                matched_entries.add(index)
+                break
+    suppressed: List[Finding] = []
+    for bundle in bundles:
+        kept: List[Finding] = []
+        for finding in bundle.findings:
+            canonical = canonical_by_id[id(finding)]
+            if any(_baseline_matches(entry, finding, canonical) for entry in entries):
+                suppressed.append(finding)
+            else:
+                kept.append(finding)
+        if len(kept) != len(bundle.findings):
+            bundle.findings = kept
+            _apply_score(bundle)
+    return len(matched_entries), suppressed
+
+
 def scan_paths(
     paths: Sequence[str],
     rules: Optional[Sequence[Rule]] = None,
@@ -856,6 +951,10 @@ def scan_paths(
     categories: Optional[Sequence[str]] = None,
     max_bytes: int = 2 * 1024 * 1024,
     follow_links: bool = False,
+    baseline: object = None,
+    baseline_file: object = None,
+    baseline_path: object = None,
+    baseline_entries: object = None,
 ) -> ScanResult:
     from . import __version__
 
@@ -873,6 +972,28 @@ def scan_paths(
         and (not categories or rule.category.value in set(categories))
     ]
     probes = _compiles(selected)
+
+    # Baseline resolution. An explicit value (path, entries, or False to
+    # disable) replaces auto-discovery; otherwise skillscan.baseline.json
+    # is picked up from the cwd, the scan roots and each bundle root, the
+    # same places .skillscanignore is already looked for.
+    explicit_baseline: List[object] = [
+        value for value in (baseline_file, baseline_path, baseline_entries, baseline)
+        if value is not None
+    ]
+    baseline_disabled = any(value is False for value in explicit_baseline)
+    loaded_entries: List[BaselineEntry] = []
+    baseline_problems: List[str] = []
+    baseline_total = 0
+    baseline_files: List[str] = []
+    if explicit_baseline and not baseline_disabled:
+        for value in explicit_baseline:
+            part = resolve_baseline_entries(value)
+            loaded_entries.extend(part.entries)
+            baseline_problems.extend(part.problems)
+            baseline_total += part.total
+            baseline_files.extend(part.files)
+    auto_baseline = not explicit_baseline and not baseline_disabled
 
     bundles: List[Bundle] = []
     unscanned: List[str] = []
@@ -898,6 +1019,22 @@ def scan_paths(
             scan_bundle(bundle, selected, probes)
             bundles.append(bundle)
 
+    baseline_matched = 0
+    suppressed_by_baseline: List[Finding] = []
+    if auto_baseline:
+        discovered = discover_baseline_files(
+            [str(p) for p in paths], [bundle.root for bundle in bundles])
+        if discovered:
+            part = load_baseline_files(discovered)
+            loaded_entries.extend(part.entries)
+            baseline_problems.extend(part.problems)
+            baseline_total += part.total
+            baseline_files.extend(part.files)
+    if baseline_total or loaded_entries:
+        baseline_matched, suppressed_by_baseline = _apply_baseline(
+            bundles, loaded_entries, [os.path.abspath(str(p)) for p in paths])
+    baseline_stale = baseline_total - baseline_matched
+
     bundles.sort(key=lambda b: (-b.score, b.name))
     scanned = sum(b.scanned for b in bundles)
 
@@ -918,6 +1055,13 @@ def scan_paths(
             "id ('skillscan:ignore RULE-ID') or the explicit file header "
             "'skillscan:ignore-all'; first one: %r"
             % (len(SEEN_MALFORMED), _clean(SEEN_MALFORMED[0], 60)))
+    for problem in baseline_problems:
+        notes.append("baseline: %s" % problem)
+    if baseline_total and baseline_stale:
+        notes.append(
+            "%d of %d baseline entr%s stale (no matching finding); "
+            "rerun with --write-baseline to prune"
+            % (baseline_stale, baseline_total, "y is" if baseline_stale == 1 else "ies are"))
 
     return ScanResult(
         roots=[os.path.abspath(p) for p in paths],
@@ -930,6 +1074,10 @@ def scan_paths(
         skipped_files=sum(b.skipped for b in bundles),
         unscanned_links=sorted(set(unscanned)),
         warnings=notes,
+        baseline_entries_matched=baseline_matched,
+        baseline_entries_stale=baseline_stale,
+        baseline_files=baseline_files,
+        suppressed_by_baseline=suppressed_by_baseline,
     )
 
 

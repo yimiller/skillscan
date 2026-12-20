@@ -105,6 +105,8 @@ def to_dict(result: ScanResult, target: str = "") -> Dict[str, object]:
         "target": target or ", ".join(display_path(r) for r in result.roots),
         "duration_ms": int(result.duration * 1000),
         "rules_active": len(result.rules),
+        "baseline_entries_matched": result.baseline_entries_matched,
+        "baseline_entries_stale": result.baseline_entries_stale,
         "summary": {
             "bundles": len(result.bundles),
             "risk_bundles": len(result.risky_bundles()),
@@ -115,6 +117,9 @@ def to_dict(result: ScanResult, target: str = "") -> Dict[str, object]:
             "risk_level": worst.level if worst else "clean",
             "risk_score": worst.score if worst else 0,
             "unscanned_symlink_dirs": len(result.unscanned_links),
+            "baseline_entries_matched": result.baseline_entries_matched,
+            "baseline_entries_stale": result.baseline_entries_stale,
+            "baseline_entries_suppressed": len(result.suppressed_by_baseline),
             "warnings": list(result.warnings),
         },
         "bundles": [
@@ -168,6 +173,10 @@ def as_text(result: ScanResult, target: str = "", color: bool = True,
                     len(result.risky_bundles()), len(result.bundles)))
     lines.append(pal.dim("  critical %d | high %d | medium %d | low %d"
                          % (counts["critical"], counts["high"], counts["medium"], counts["low"])))
+    if result.baseline_entries_matched or result.baseline_entries_stale:
+        lines.append(pal.dim("  baseline %d entries matched, %d stale, %d findings suppressed"
+                             % (result.baseline_entries_matched, result.baseline_entries_stale,
+                                len(result.suppressed_by_baseline))))
     for warning in result.warnings:
         lines.append(pal.paint("! %s" % warning, "38;5;214"))
     if result.unscanned_links:
@@ -246,6 +255,10 @@ def as_markdown(result: ScanResult, target: str = "") -> str:
                   worst.level if worst else "clean"))
     out.append("- Findings: %d critical, %d high, %d medium, %d low"
                % (counts["critical"], counts["high"], counts["medium"], counts["low"]))
+    if result.baseline_entries_matched or result.baseline_entries_stale:
+        out.append("- Baseline: %d entries matched, %d stale, %d findings suppressed"
+                   % (result.baseline_entries_matched, result.baseline_entries_stale,
+                      len(result.suppressed_by_baseline)))
     out.append("")
     out.append("| Bundle | Risk | Score | Critical | High | Medium | Low |")
     out.append("| --- | --- | --- | --- | --- | --- | --- |")
